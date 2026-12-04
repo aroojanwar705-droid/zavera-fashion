@@ -1,95 +1,31 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f3ed">
-  <meta name="description" content="ZAVÉRA — considered luxury, shaped by quiet confidence. Discover the latest ready-to-wear collection.">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f6f3ed">
+  <meta name="description" content="ZAVÉRA — considered luxury, shaped by quiet confidence. Discover the latest collection.">
   <title>ZAVÉRA — A Study in Stillness</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
-  <script src="script.js" defer></script>
+  <link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
 </head>
 <body>
   <div class="announcement">Complimentary shipping on orders over $300 <span aria-hidden="true">—</span> <a href="#collection">Discover the collection</a></div>
   <header class="site-header">
     <button class="menu-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
-    <nav class="main-nav" aria-label="Main navigation">
-      <a href="#collection">Shop</a><a href="#story">Our story</a><a href="#journal">Journal</a>
-    </nav>
+    <nav class="main-nav" aria-label="Main navigation"><a href="#collection">Shop</a><a href="app.html#/story">Our story</a><a href="#journal">Journal</a><a href="app.html#/designs">My designs</a><a href="app.html#/admin">Admin</a></nav>
     <a class="wordmark" href="#top" aria-label="ZAVÉRA home">ZAVÉRA<span>ATELIER</span></a>
-    <div class="header-actions">
-      <a class="search-link" href="#collection">Search</a>
-      <button class="bag-button" type="button" aria-label="Shopping bag, 0 items">Bag <span class="bag-count">0</span></button>
-    </div>
+    <div class="header-actions"><a class="search-link" href="#collection">Search</a><a class="home-cart-link" href="app.html#/cart">Bag <span class="bag-count">0</span></a></div>
   </header>
   <main id="top">
-    <section class="hero" aria-labelledby="hero-title">
-      <img class="hero-image" src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=2200&q=88" alt="Model in sculptural neutral tailoring against a warm stone backdrop">
-      <div class="hero-shade"></div>
-      <div class="hero-copy">
-        <p class="eyebrow light">The form of feeling · Collection 01</p>
-        <h1 id="hero-title">A study<br>in stillness.</h1>
-        <p>Quietly considered pieces for the way you move through the world.</p>
-        <a class="button button-light" href="#collection">Explore the collection <span aria-hidden="true">↗</span></a>
-      </div>
-      <span class="hero-index">01 / 04</span>
-      <span class="hero-caption">New season, timeless by nature</span>
-    </section>
-
-    <section class="intro section-wrap" id="story">
-      <p class="eyebrow">A softer kind of statement</p>
-      <h2>Made to be kept.<br><em>Designed to be felt.</em></h2>
-      <p class="intro-copy">ZAVÉRA is an independent fashion house devoted to the beauty of restraint. Thoughtful silhouettes, tactile natural fabrics, and the details you notice twice.</p>
-      <a class="text-link" href="#journal">The ZAVÉRA point of view <span aria-hidden="true">→</span></a>
-    </section>
-
-    <section class="collection section-wrap" id="collection">
-      <div class="section-heading">
-        <div><p class="eyebrow">The considered wardrobe</p><h2>Collection <em>01</em></h2></div>
-        <a class="text-link desktop-link" href="#collection">View all pieces <span aria-hidden="true">→</span></a>
-      </div>
-      <div class="filter-row" role="group" aria-label="Filter collection">
-        <button class="filter-button active" data-filter="all" aria-pressed="true">All pieces</button>
-        <button class="filter-button" data-filter="clothing" aria-pressed="false">Clothing</button>
-        <button class="filter-button" data-filter="accessories" aria-pressed="false">Objects & accessories</button>
-      </div>
-      <div class="product-grid" id="product-grid" aria-live="polite"></div>
-    </section>
-
-    <section class="campaign" id="journal">
-      <div class="campaign-image-wrap"><img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1400&q=85" alt="A quiet moment in a flowing, earth-toned ensemble" loading="lazy"></div>
-      <div class="campaign-copy">
-        <p class="eyebrow">An invitation to slow down</p>
-        <h2>Beauty in<br><em>the in-between.</em></h2>
-        <p>Getting dressed can be a ritual. A pause. A way back to yourself. Our first collection is an exploration of those small, meaningful moments.</p>
-        <a class="text-link" href="#story">Read our journal <span aria-hidden="true">→</span></a>
-        <span class="campaign-note">Notes on dressing, living & looking closer — No. 01</span>
-      </div>
-    </section>
-
-    <section class="values section-wrap">
-      <p class="eyebrow">Less, but more meaningful</p>
-      <div class="value-grid">
-        <article><span class="value-number">01</span><h3>Considered materials</h3><p>Natural fibres and tactile finishes chosen for how they wear, age, and feel against the skin.</p></article>
-        <article><span class="value-number">02</span><h3>Made with intention</h3><p>Thoughtful design, careful production, and pieces that earn their place in your wardrobe.</p></article>
-        <article><span class="value-number">03</span><h3>Beyond the moment</h3><p>Modern heirlooms made to move effortlessly through seasons, occasions, and years.</p></article>
-      </div>
-    </section>
-
-    <section class="newsletter">
-      <div class="newsletter-inner"><p class="eyebrow light">A letter from ZAVÉRA</p><h2>Stay a little<br><em>longer.</em></h2><p>First access to new collections, studio notes, and considered things worth sharing.</p>
-        <form class="newsletter-form" id="newsletter-form"><label class="visually-hidden" for="email">Email address</label><input id="email" name="email" type="email" placeholder="Your email address" autocomplete="email" required><button type="submit" aria-label="Subscribe">Join us <span aria-hidden="true">→</span></button></form><p class="form-message" aria-live="polite"></p><small>By subscribing, you agree to receive occasional notes from our studio. Unsubscribe anytime.</small>
-      </div>
-      <img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1700&q=82" alt="Editorial portrait in a timeless, tailored look" loading="lazy">
-    </section>
+    <section class="hero" aria-labelledby="hero-title"><img class="hero-image" src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=2200&q=88" alt="Model in sculptural neutral tailoring against a warm stone backdrop"><div class="hero-shade"></div><div class="hero-copy"><p class="eyebrow light">The form of feeling · Collection 01</p><h1 id="hero-title">A study<br>in stillness.</h1><p>Quietly considered pieces for the way you move through the world.</p><a class="button button-light" href="#collection">Explore the collection <span aria-hidden="true">↗</span></a></div><span class="hero-index">01 / 04</span><span class="hero-caption">New season, timeless by nature</span></section>
+    <section class="intro section-wrap" id="story"><p class="eyebrow">A softer kind of statement</p><h2>Made to be kept.<br><em>Designed to be felt.</em></h2><p class="intro-copy">ZAVÉRA is an independent fashion house devoted to the beauty of restraint. Thoughtful silhouettes, tactile natural fabrics, and the details you notice twice.</p><a class="text-link" href="app.html#/story">The ZAVÉRA point of view <span aria-hidden="true">→</span></a></section>
+    <section class="collection section-wrap" id="collection"><div class="section-heading"><div><p class="eyebrow">The considered wardrobe</p><h2>Collection <em>01</em></h2></div><a class="text-link desktop-link" href="app.html#/collection/casual">View all pieces <span aria-hidden="true">→</span></a></div><div class="filter-row" role="group" aria-label="Filter collection"><button class="filter-button active" data-filter="all" aria-pressed="true">All pieces</button><button class="filter-button" data-filter="clothing" aria-pressed="false">Clothing</button><button class="filter-button" data-filter="accessories" aria-pressed="false">Objects & accessories</button></div><div class="product-grid" id="product-grid" aria-live="polite"></div><div class="home-collections"><a href="app.html#/collection/casual">Casual shirts ↗</a><a href="app.html#/collection/formal">Formal ↗</a><a href="app.html#/collection/oversized">Oversized ↗</a><a href="app.html#/collection/custom">Custom shirts ↗</a></div></section>
+    <section class="campaign" id="journal"><div class="campaign-image-wrap"><img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1400&q=85" alt="A quiet moment in a flowing, earth-toned ensemble" loading="lazy"></div><div class="campaign-copy"><p class="eyebrow">An invitation to slow down</p><h2>Beauty in<br><em>the in-between.</em></h2><p>Getting dressed can be a ritual. A pause. A way back to yourself. Our first collection is an exploration of those small, meaningful moments.</p><a class="text-link" href="app.html#/story">Read our journal <span aria-hidden="true">→</span></a><span class="campaign-note">Notes on dressing, living & looking closer — No. 01</span></div></section>
+    <section class="values section-wrap"><p class="eyebrow">Less, but more meaningful</p><div class="value-grid"><article><span class="value-number">01</span><h3>Considered materials</h3><p>Natural fibres and tactile finishes chosen for how they wear, age, and feel against the skin.</p></article><article><span class="value-number">02</span><h3>Made with intention</h3><p>Thoughtful design, careful production, and pieces that earn their place in your wardrobe.</p></article><article><span class="value-number">03</span><h3>Beyond the moment</h3><p>Modern heirlooms made to move effortlessly through seasons, occasions, and years.</p></article></div></section>
+    <section class="newsletter"><div class="newsletter-inner"><p class="eyebrow light">A letter from ZAVÉRA</p><h2>Stay a little<br><em>longer.</em></h2><p>First access to new collections, studio notes, and considered things worth sharing.</p><form class="newsletter-form" id="newsletter-form"><label class="visually-hidden" for="email">Email address</label><input id="email" name="email" type="email" placeholder="Your email address" autocomplete="email" required><button type="submit" aria-label="Subscribe">Join us <span aria-hidden="true">→</span></button></form><p class="form-message" aria-live="polite"></p><small>By subscribing, you agree to receive occasional notes from our studio. Unsubscribe anytime.</small></div><img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1700&q=82" alt="Editorial portrait in a timeless, tailored look" loading="lazy"></section>
   </main>
-  <footer class="site-footer">
-    <div class="footer-top"><a class="wordmark footer-mark" href="#top">ZAVÉRA<span>ATELIER</span></a><p>Wear what remains.</p><div class="social-links"><a href="https://instagram.com" target="_blank" rel="noreferrer">Instagram ↗</a><a href="mailto:hello@zavera.studio">Contact ↗</a></div></div>
-    <div class="footer-bottom"><span>© 2025 ZAVÉRA Atelier</span><div><a href="#story">Privacy</a><a href="#story">Terms</a><a href="#top">Shipping & returns</a></div><span>Made with intention.</span></div>
-  </footer>
+  <footer class="site-footer"><div class="footer-top"><a class="wordmark footer-mark" href="#top">ZAVÉRA<span>ATELIER</span></a><p>Wear what remains.</p><div class="social-links"><a href="https://instagram.com" target="_blank" rel="noreferrer">Instagram ↗</a><a href="app.html#/contact">Contact ↗</a><a href="app.html#/about">About ↗</a></div></div><div class="footer-bottom"><span>© 2025 ZAVÉRA Atelier</span><div><a href="app.html#/about">About</a><a href="app.html#/contact">Contact</a><a href="app.html#/designs">My designs</a></div><span>Made with intention.</span></div></footer>
   <div class="toast" role="status" aria-live="polite"></div>
+  <script>document.querySelector('.menu-toggle').addEventListener('click',function(){const open=document.querySelector('.main-nav').classList.toggle('open');this.setAttribute('aria-expanded',String(open));this.setAttribute('aria-label',open?'Close menu':'Open menu')});document.querySelector('.main-nav').addEventListener('click',function(e){if(e.target.closest('a')){this.classList.remove('open');document.querySelector('.menu-toggle').setAttribute('aria-expanded','false')}});document.querySelector('#newsletter-form').addEventListener('submit',function(e){e.preventDefault();document.querySelector('.form-message').textContent='Thank you for joining us. Look out for a note from the studio.';this.reset()});</script>
 </body>
 </html>
