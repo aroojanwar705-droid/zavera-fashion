@@ -1,73 +1,374 @@
-// ZAVÉRA store + studio. Product records and image blobs are stored in IndexedDB on this device.
+// ZAVÉRA storefront and design studio. Designs and uploaded images stay in this browser's IndexedDB.
 (() => {
   'use strict';
+
   const DB_NAME = 'zavera-studio';
   const DB_VERSION = 1;
   const CATEGORIES = ['Casual shirts', 'Formal shirts', 'Oversized shirts', 'Custom shirts'];
-  const SEED = [
-    {id:'seed-column-coat',name:'The Column Coat',description:'An elongated, quietly sculptural layer with a beautifully considered drape.',category:'Formal shirts',fabric:'Italian wool blend',sizes:['XS','S','M','L'],colors:['Oat'],price:680,published:true,images:[],cover:'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=900&q=82',tag:'New season'},
-    {id:'seed-soft-blazer',name:'Soft Structure Blazer',description:'Relaxed tailoring, softened through the shoulder and finished with care.',category:'Formal shirts',fabric:'Linen and cotton',sizes:['S','M','L'],colors:['Sand','Black'],price:520,published:true,images:[],cover:'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=900&q=82'},
-    {id:'seed-tote',name:'The Everyday Tote',description:'A considered carryall for the everyday, crafted in supple leather.',category:'Custom shirts',fabric:'Full-grain leather',sizes:['One size'],colors:['Umber'],price:390,published:true,images:[],cover:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=82'},
-    {id:'seed-silk-shirt',name:'Draped Silk Shirt',description:'Fluid silk with a softly relaxed silhouette that moves with you.',category:'Casual shirts',fabric:'100% silk',sizes:['XS','S','M','L'],colors:['Ivory','Olive'],price:340,published:true,images:[],cover:'https://images.unsplash.com/photo-1551163943-3f6a855d1153?auto=format&fit=crop&w=900&q=82'},
-    {id:'seed-cuff',name:'Sculpted Cuff',description:'A sculptural accent shaped to become part of your everyday ritual.',category:'Custom shirts',fabric:'Recycled brass',sizes:['One size'],colors:['Gold'],price:210,published:true,images:[],cover:'https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=900&q=82'},
-    {id:'seed-trouser',name:'Wide-Leg Trouser',description:'A fluid, generous leg and thoughtful details make this a wardrobe anchor.',category:'Oversized shirts',fabric:'Organic cotton twill',sizes:['XS','S','M','L'],colors:['Stone'],price:380,published:true,images:[],cover:'https://images.unsplash.com/photo-1506629905607-d9dd0a8e2c47?auto=format&fit=crop&w=900&q=82'},
-    {id:'seed-casual-shirt',name:'Weekend Oxford',description:'An easy, relaxed shirt made for unhurried days and repeat wear.',category:'Casual shirts',fabric:'Organic cotton poplin',sizes:['XS','S','M','L','XL'],colors:['Cloud','Blue'],price:195,published:true,images:[],cover:'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=900&q=82'},
-    {id:'seed-oversized-shirt',name:'The Volume Shirt',description:'A generous silhouette with dropped shoulders and a crisp, airy hand feel.',category:'Oversized shirts',fabric:'European linen',sizes:['S','M','L','XL'],colors:['Chalk','Sage'],price:240,published:true,images:[],cover:'https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=900&q=82'},
-    {id:'seed-custom-shirt',name:'Made-to-Measure Shirt',description:'A custom shirt, made personal. Choose your preferred fit and finish.',category:'Custom shirts',fabric:'Select your fabric',sizes:['Custom sizing'],colors:['Made to order'],price:320,published:true,images:[],cover:'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=900&q=82'}
-  ];
-  let db;
+  const categorySlugs = { casual: 'Casual shirts', formal: 'Formal shirts', oversized: 'Oversized shirts', custom: 'Custom shirts' };
   const app = document.querySelector('#app');
-  const onStudio = Boolean(app);
-  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  const money = value => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Number(value)||0);
-  const id = () => `zv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
-  const request = req => new Promise((resolve,reject) => {req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
-  function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const database=req.result;if(!database.objectStoreNames.contains('products'))database.createObjectStore('products',{keyPath:'id'});if(!database.objectStoreNames.contains('images'))database.createObjectStore('images',{keyPath:'id'});};req.onsuccess=()=>{db=req.result;resolve(db);};req.onerror=()=>reject(req.error);});}
-  async function allProducts(){return request(db.transaction('products','readonly').objectStore('products').getAll());}
-  async function getProduct(key){return request(db.transaction('products','readonly').objectStore('products').get(key));}
-  async function saveProduct(product){return request(db.transaction('products','readwrite').objectStore('products').put(product));}
-  async function deleteProduct(key){return request(db.transaction('products','readwrite').objectStore('products').delete(key));}
-  async function saveImage(blob){const image={id:id(),blob};await request(db.transaction('images','readwrite').objectStore('images').put(image));return image.id;}
-  async function imageURL(imageId){if(!imageId)return null;const item=await request(db.transaction('images','readonly').objectStore('images').get(imageId));return item?URL.createObjectURL(item.blob):null;}
-  async function seed(){const current=await allProducts();if(current.length)return;for(const product of SEED)await saveProduct(product);}
-  const readList = key => {try{return JSON.parse(localStorage.getItem(key)||'[]');}catch{return[];}};
-  const writeList = (key,value) => localStorage.setItem(key,JSON.stringify(value));
+  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money = value => new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR', maximumFractionDigits: 0 }).format(Number(value) || 0);
+  const uid = () => `zv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const readList = key => { try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } };
+  const writeList = (key, value) => localStorage.setItem(key, JSON.stringify(value));
   const cart = () => readList('zavera-cart');
   const wishlist = () => readList('zavera-wishlist');
-  function toast(message){const node=document.querySelector('.toast');if(!node)return;node.textContent=message;node.classList.add('visible');clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.classList.remove('visible'),2600);}
-  function updateCounts(){const count=cart().reduce((sum,item)=>sum+item.qty,0);document.querySelectorAll('.app-cart-count,.bag-count').forEach(node=>node.textContent=count);const bag=document.querySelector('.bag-button');if(bag)bag.setAttribute('aria-label',`Shopping bag, ${count} items`);}
-  async function addCart(productId){const items=cart();const found=items.find(item=>item.id===productId);if(found)found.qty++;else items.push({id:productId,qty:1});writeList('zavera-cart',items);updateCounts();toast('Added to your shopping bag.');}
-  function toggleWish(productId){const items=wishlist();const exists=items.includes(productId);writeList('zavera-wishlist',exists?items.filter(item=>item!==productId):[...items,productId]);toast(exists?'Removed from your wishlist.':'Saved to your wishlist.');}
-  const imageURLFor = async product => product.images?.length ? await imageURL(product.images[0]) : product.cover;
-  const card = async product => {const src=await imageURLFor(product);return `<article class="product-card"><a class="product-image-wrap" href="#/product/${encodeURIComponent(product.id)}"><img class="product-image" src="${escapeHTML(src||'')}" alt="${escapeHTML(product.name)}" loading="lazy">${product.tag?`<span class="product-label">${escapeHTML(product.tag)}</span>`:''}</a><div class="product-meta"><a href="#/product/${encodeURIComponent(product.id)}"><p>${escapeHTML(product.name)}</p><p class="product-type">${escapeHTML(product.category)}</p></a><span>${money(product.price)}</span></div><div class="card-actions"><button class="quick-add" data-action="add" data-id="${escapeHTML(product.id)}" aria-label="Add ${escapeHTML(product.name)} to bag">Add to bag</button><button class="wish-button ${wishlist().includes(product.id)?'is-saved':''}" data-action="wish" data-id="${escapeHTML(product.id)}" aria-label="Save ${escapeHTML(product.name)}">♡</button></div></article>`;};
-  async function grid(products){const cards=await Promise.all(products.map(card));return `<div class="product-grid">${cards.join('')||'<p class="empty-state">Nothing here just yet.</p>'}</div>`;}
-  const pageHeader=(eyebrow,title,copy='')=>`<div class="page-heading"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1>${copy?`<p>${copy}</p>`:''}</div>`;
-  function route(){return (location.hash.replace(/^#\/?/,'')||'designs').split('/').map(decodeURIComponent);}
-  async function render(){if(!app)return;const [page,arg]=route();app.innerHTML='<div class="loading-state">Opening the studio…</div>';try{if(page==='designs'||page==='')await renderDesigns();else if(page==='design')await renderEditor(arg==='new'?null:arg);else if(page==='admin')await renderAdmin();else if(page==='collection')await renderCollection(arg);else if(page==='product')await renderDetail(arg);else if(page==='cart')await renderCart();else if(page==='wishlist')await renderWishlist();else if(['about','story','contact'].includes(page))renderInfo(page);else renderDesigns();}catch(error){console.error(error);app.innerHTML='<section class="empty-state"><h1>Studio unavailable</h1><p>Your browser may have blocked local storage. Please enable site storage and reload.</p></section>';}}
-  async function renderDesigns(){const items=(await allProducts()).filter(p=>p.ownerDesign);app.innerHTML=`${pageHeader('Your private workspace','My designs','Create, refine, and publish pieces for your ZAVÉRA collection. Designs are saved on this device.') }<div class="toolbar"><span>${items.length} saved design${items.length===1?'':'s'}</span><a class="button button-dark" href="#/design/new">＋ Create a design</a></div>${items.length?await grid(items):'<div class="empty-panel"><span class="empty-symbol">✳</span><h2>Your studio starts here.</h2><p>Upload your first shirt or clothing concept to begin.</p><a class="button button-dark" href="#/design/new">Create your first design</a></div>'}<p class="storage-note">Private browser storage · Export a backup from Admin to keep a copy.</p>`;}
-  async function renderEditor(productId){const product=productId?await getProduct(productId):null;if(productId&&!product){app.innerHTML='<p class="empty-state">Design not found. <a href="#/designs">Back to designs</a></p>';return;}const p=product||{};const previews=await Promise.all((p.images||[]).map(async imageId=>({id:imageId,url:await imageURL(imageId)})));app.innerHTML=`${pageHeader('Design studio',product?'Edit your design':'Create a design', 'Add product details and upload multiple photos directly from your Android phone.') }<form id="design-form" class="editor-form" data-id="${escapeHTML(p.id||'')}"><div class="form-column"><label class="field-label">Product name<input name="name" required maxlength="90" value="${escapeHTML(p.name||'')}" placeholder="e.g. The Sunday Shirt"></label><label class="field-label">Description<textarea name="description" rows="5" maxlength="1200" placeholder="Tell the story of this piece">${escapeHTML(p.description||'')}</textarea></label><div class="field-pair"><label class="field-label">Category<select name="category">${CATEGORIES.map(c=>`<option ${p.category===c?'selected':''}>${c}</option>`).join('')}</select></label><label class="field-label">Price (USD)<input name="price" type="number" min="0" step="0.01" required value="${escapeHTML(p.price??'')}" placeholder="240"></label></div><label class="field-label">Fabric<input name="fabric" maxlength="100" value="${escapeHTML(p.fabric||'')}" placeholder="Organic cotton poplin"></label><div class="field-pair"><label class="field-label">Sizes <span class="field-help">Separate with commas</span><input name="sizes" value="${escapeHTML((p.sizes||[]).join(', '))}" placeholder="XS, S, M, L"></label><label class="field-label">Colors <span class="field-help">Separate with commas</span><input name="colors" value="${escapeHTML((p.colors||[]).join(', '))}" placeholder="Ivory, Olive"></label></div><label class="field-label">Design photos <span class="field-help">Choose multiple images from your phone. JPG, PNG or WebP; up to 12 images, 12 MB each.</span><input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple capture="environment"></label><div class="upload-preview" id="upload-preview">${previews.map(image=>`<figure data-image-id="${escapeHTML(image.id)}"><img src="${escapeHTML(image.url)}" alt="Design photo"><button type="button" data-action="remove-image" aria-label="Remove photo">×</button></figure>`).join('')}</div><label class="check-field"><input name="published" type="checkbox" ${p.published?'checked':''}> Publish this design in its collection</label><div class="editor-actions"><button class="button button-dark" type="submit">${product?'Save changes':'Save design'}</button><a class="button button-outline" href="#/designs">Cancel</a>${product?`<button class="danger-button" type="button" data-action="delete-design" data-id="${escapeHTML(p.id)}">Delete design</button>`:''}</div><p class="storage-note">Images stay in this browser on this device. Use Admin → Export backup to move your designs.</p></div><aside class="editor-aside"><p class="eyebrow">A note from the studio</p><h2>Make it yours.</h2><p>Good design begins with a clear point of view. Keep the details that matter; the rest can wait.</p><span>01 — Save as draft or publish when ready.</span></aside></form>`;}
-  async function renderCollection(category){const all=(await allProducts()).filter(p=>p.published);const cats={casual:'Casual shirts',formal:'Formal shirts',oversized:'Oversized shirts',custom:'Custom shirts'};const selected=cats[category]||'Casual shirts';const items=all.filter(p=>p.category.toLowerCase()===selected.toLowerCase());app.innerHTML=`${pageHeader('ZAVÉRA collections',selected,'Everyday pieces, considered carefully and made to be kept.') }<div class="collection-tabs">${Object.entries(cats).map(([key,name])=>`<a class="${name===selected?'selected':''}" href="#/collection/${key}">${name}</a>`).join('')}</div>${await grid(items)}`;}
-  async function renderDetail(productId){const p=await getProduct(productId);if(!p){app.innerHTML='<section class="empty-panel"><h2>Piece not found</h2><a href="#/collection/casual">Return to collection</a></section>';return;}const images=await Promise.all((p.images||[]).map(imageURL));if(!images.length&&p.cover)images.push(p.cover);app.innerHTML=`<div class="detail-layout"><div class="detail-gallery">${images.map(src=>`<img src="${escapeHTML(src)}" alt="${escapeHTML(p.name)}" loading="lazy">`).join('')||'<div class="image-placeholder">ZAVÉRA</div>'}</div><section class="detail-copy"><a class="back-link" href="#/collection/${categoryKey(p.category)}">← ${escapeHTML(p.category)}</a><p class="eyebrow">ZAVÉRA Atelier · ${escapeHTML(p.fabric||'Considered design')}</p><h1>${escapeHTML(p.name)}</h1><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escapeHTML(p.description||'A considered piece, designed to be worn and kept.')}</p><p class="eyebrow">Available sizes</p><div class="size-options">${(p.sizes?.length?p.sizes:['One size']).map(size=>`<button type="button" data-size="${escapeHTML(size)}">${escapeHTML(size)}</button>`).join('')}</div><p class="eyebrow">Color</p><p>${escapeHTML((p.colors||['As shown']).join(' · '))}</p><p class="fabric-note">Fabric: ${escapeHTML(p.fabric||'Details to come')}</p><button class="button button-dark wide-button" data-action="add" data-id="${escapeHTML(p.id)}">Add to bag · ${money(p.price)}</button><button class="text-action" data-action="wish" data-id="${escapeHTML(p.id)}">♡ Save to wishlist</button><details class="detail-accordion"><summary>Care & delivery</summary><p>Thoughtful care keeps a good piece with you longer. Shipping and return details will be confirmed at checkout.</p></details><div class="integration-hint">For an order enquiry, contact us via WhatsApp from the bag.</div></section></div>`;}
-  function categoryKey(category=''){return category.toLowerCase().includes('formal')?'formal':category.toLowerCase().includes('oversized')?'oversized':category.toLowerCase().includes('custom')?'custom':'casual';}
-  async function renderCart(){const entries=cart();const products=await Promise.all(entries.map(item=>getProduct(item.id)));const valid=entries.map((item,index)=>({item,product:products[index]})).filter(row=>row.product);if(!valid.length){app.innerHTML=`${pageHeader('Your bag','A little room for something lovely.')}<div class="empty-panel"><p>Your bag is currently empty.</p><a class="button button-dark" href="#/collection/casual">Explore the collection</a></div>`;return;}const subtotal=valid.reduce((sum,row)=>sum+row.product.price*row.item.qty,0);app.innerHTML=`${pageHeader('Your selection','Shopping bag',`${valid.reduce((sum,row)=>sum+row.item.qty,0)} piece(s) selected`)}<div class="cart-layout"><div class="cart-lines">${await Promise.all(valid.map(async({item,product})=>`<article class="cart-line"><img src="${escapeHTML(await imageURLFor(product)||'')}" alt="${escapeHTML(product.name)}"><div class="cart-line-info"><a href="#/product/${encodeURIComponent(product.id)}">${escapeHTML(product.name)}</a><span>${money(product.price)}</span><label>Quantity <input type="number" min="1" max="99" value="${item.qty}" data-cart-qty="${escapeHTML(product.id)}" aria-label="Quantity of ${escapeHTML(product.name)}"></label><button class="text-action" data-action="remove-cart" data-id="${escapeHTML(product.id)}">Remove</button></div><strong>${money(product.price*item.qty)}</strong></article>`)).then(rows=>rows.join(''))}</div><aside class="cart-summary"><p class="eyebrow">Order summary</p><div><span>Subtotal</span><strong>${money(subtotal)}</strong></div><p>Shipping and any applicable taxes are calculated separately.</p><a class="button button-dark wide-button" id="whatsapp-order" target="_blank" rel="noopener">Continue via WhatsApp</a><p class="storage-note">Commerce checkout integration point: Shopify / WooCommerce.</p></aside></div>`;const link=document.querySelector('#whatsapp-order');link.href=whatsappURL(valid,subtotal);}
-  function whatsappURL(rows,total){const config=JSON.parse(localStorage.getItem('zavera-settings')||'{}');const phone=(config.whatsapp||'').replace(/\D/g,'');const lines=rows.map(({item,product})=>`${item.qty} × ${product.name} (${money(product.price)})`).join('\n');const text=encodeURIComponent(`Hello ZAVÉRA, I would like to enquire about:\n${lines}\nSubtotal: ${money(total)}`);return phone?`https://wa.me/${phone}?text=${text}`:`https://wa.me/?text=${text}`;}
-  async function renderWishlist(){const ids=wishlist();const items=(await Promise.all(ids.map(getProduct))).filter(Boolean);app.innerHTML=`${pageHeader('Saved for later','Your wishlist','Pieces you love, kept close.')}${items.length?await grid(items):'<div class="empty-panel"><p>Your wishlist is waiting for something special.</p><a class="button button-dark" href="#/collection/casual">Discover the collection</a></div>'}`;}
-  async function renderAdmin(){const products=await allProducts();const designs=products.filter(p=>p.ownerDesign);const config=JSON.parse(localStorage.getItem('zavera-settings')||'{}');app.innerHTML=`${pageHeader('Studio controls','Admin','Manage your catalog and configure your commerce handoff points.') }<div class="admin-grid"><a class="admin-tile" href="#/designs"><strong>${designs.length}</strong><span>Your designs</span></a><a class="admin-tile" href="#/collection/casual"><strong>${products.filter(p=>p.published).length}</strong><span>Published pieces</span></a><div class="admin-tile"><strong>${cart().length}</strong><span>Bag line items</span></div></div><section class="settings-panel"><h2>Integration settings</h2><p>These are connection points only. Add credentials in a secure server-side integration before enabling live checkout.</p><label class="field-label">WhatsApp Business phone number<input id="whatsapp-number" value="${escapeHTML(config.whatsapp||'')}" placeholder="Country code + number, digits only"></label><div class="field-pair"><label class="field-label">Shopify store URL<input id="shopify-url" value="${escapeHTML(config.shopify||'')}" placeholder="https://your-store.myshopify.com"></label><label class="field-label">WooCommerce store URL<input id="woo-url" value="${escapeHTML(config.woocommerce||'')}" placeholder="https://your-store.example"></label></div><button class="button button-dark" data-action="save-settings">Save integration notes</button><p class="storage-note">This is a private local admin workspace, not a protected multi-user backend. Do not enter payment secrets here.</p></section><section class="settings-panel"><h2>Back up your studio</h2><p>Export products and settings to a JSON file. Uploaded images are included as data URLs in this portable export.</p><div class="editor-actions"><button class="button button-outline" data-action="export">Export backup</button><label class="button button-outline import-label">Import backup<input type="file" id="backup-file" accept="application/json"></label></div></section><section class="settings-panel"><h2>Commerce handoff</h2><p>For now, the bag can prepare a WhatsApp order enquiry. Shopify and WooCommerce require a server-side/API integration to securely sync inventory and accept payments. No paid services are required for local design management.</p></section>`;}
-  function renderInfo(page){const content={about:['The house','About ZAVÉRA','A quieter expression of luxury.','ZAVÉRA is an independent fashion house devoted to enduring form, thoughtful materials, and the pleasure of getting dressed. We make considered pieces for lives in motion — designed to be worn, cared for, and kept.'],story:['Our point of view','A brand story','Wear what remains.','We believe the best wardrobe is not the loudest one. It is the one that feels like you: considered, useful, quietly expressive. ZAVÉRA began with a simple question — what if getting dressed felt less like keeping up and more like coming home? We answer with careful silhouettes, honest materials, and a commitment to making fewer, better things.'],contact:['We are here','Contact the studio','A thoughtful conversation starts here.','For product, sizing, press, or collaboration enquiries, send a note to hello@zavera.studio. We aim to reply within two working days.']}[page];app.innerHTML=`${pageHeader(content[0],content[1],content[2])}<section class="editorial-copy"><p>${content[3]}</p>${page==='contact'?'<form id="contact-form" class="editor-form"><label class="field-label">Your name<input required name="name" autocomplete="name"></label><label class="field-label">Email<input required name="email" type="email" autocomplete="email"></label><label class="field-label">How can we help?<textarea required name="message" rows="5"></textarea></label><button class="button button-dark">Prepare email</button><p class="storage-note">Your email app will open; this demo does not send or store your message.</p></form>':''}<p class="text-link"><a href="mailto:hello@zavera.studio">hello@zavera.studio ↗</a></p></section>`;}
-  async function compressImage(file){if(!file.type.startsWith('image/'))throw Error(`${file.name} is not an image.`);if(file.size>12*1024*1024)throw Error(`${file.name} exceeds 12 MB.`);if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type))throw Error('Use JPG, PNG, WebP or GIF images.');if(file.type==='image/gif')return file;const bitmap=await createImageBitmap(file);const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();return new Promise(resolve=>canvas.toBlob(blob=>resolve(blob||file),'image/jpeg',.84));}
-  document.addEventListener('change',async event=>{if(event.target.matches('[name="photos"]')){const files=Array.from(event.target.files||[]);if(files.length>12){toast('Choose up to 12 images at a time.');event.target.value='';return;}const form=event.target.closest('form');const preview=form.querySelector('#upload-preview');for(const file of files){try{const blob=await compressImage(file);const imageId=await saveImage(blob);const url=URL.createObjectURL(blob);preview.insertAdjacentHTML('beforeend',`<figure data-image-id="${escapeHTML(imageId)}"><img src="${url}" alt="New design photo"><button type="button" data-action="remove-image" aria-label="Remove photo">×</button></figure>`);}catch(error){toast(error.message);}}event.target.value='';}
-    if(event.target.matches('[data-cart-qty]')){const items=cart();const found=items.find(row=>row.id===event.target.dataset.cartQty);if(found){found.qty=Math.max(1,Math.min(99,Number(event.target.value)||1));writeList('zavera-cart',items);renderCart();updateCounts();}}
-    if(event.target.id==='backup-file'&&event.target.files[0])importBackup(event.target.files[0]);
+  let db;
+  let previewURLs = [];
+
+  const request = req => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const database = req.result;
+        if (!database.objectStoreNames.contains('products')) database.createObjectStore('products', { keyPath: 'id' });
+        if (!database.objectStoreNames.contains('images')) database.createObjectStore('images', { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  const allProducts = () => request(db.transaction('products', 'readonly').objectStore('products').getAll());
+  const getProduct = id => request(db.transaction('products', 'readonly').objectStore('products').get(id));
+  const saveProduct = product => request(db.transaction('products', 'readwrite').objectStore('products').put(product));
+  const deleteProduct = id => request(db.transaction('products', 'readwrite').objectStore('products').delete(id));
+  const saveImage = (blob, name = '') => { const image = { id: uid(), blob, name }; return request(db.transaction('images', 'readwrite').objectStore('images').put(image)).then(() => image.id); };
+  const getImage = id => id ? request(db.transaction('images', 'readonly').objectStore('images').get(id)) : Promise.resolve(null);
+  const deleteImage = id => id ? request(db.transaction('images', 'readwrite').objectStore('images').delete(id)) : Promise.resolve();
+  async function imageSource(product) {
+    if (product?.images?.length) {
+      const item = await getImage(product.images[0]);
+      if (item?.blob) return URL.createObjectURL(item.blob);
+    }
+    return product?.cover || '';
+  }
+  function toast(message) {
+    const node = document.querySelector('.toast');
+    if (!node) return;
+    node.textContent = message;
+    node.classList.add('visible');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => node.classList.remove('visible'), 2600);
+  }
+  function updateCounts() {
+    const count = cart().reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+    document.querySelectorAll('.app-cart-count,.bag-count').forEach(node => { node.textContent = count; });
+  }
+  async function addCart(productId) {
+    const items = cart();
+    const match = items.find(row => row.id === productId);
+    if (match) match.qty = (Number(match.qty) || 1) + 1;
+    else items.push({ id: productId, qty: 1 });
+    writeList('zavera-cart', items);
+    updateCounts();
+    toast('Added to your shopping bag.');
+  }
+  function toggleWishlist(productId) {
+    const saved = wishlist();
+    const alreadySaved = saved.includes(productId);
+    writeList('zavera-wishlist', alreadySaved ? saved.filter(id => id !== productId) : [...saved, productId]);
+    toast(alreadySaved ? 'Removed from your wishlist.' : 'Saved to your wishlist.');
+    if (app && route()[0] === 'wishlist') renderWishlist();
+  }
+  function route() { return (location.hash.replace(/^#\/?/, '') || 'designs').split('/').map(part => { try { return decodeURIComponent(part); } catch { return part; } }); }
+  function pageHeader(eyebrow, title, copy = '') { return `<header class="page-heading"><p class="eyebrow">${escapeHTML(eyebrow)}</p><h1>${escapeHTML(title)}</h1>${copy ? `<p>${escapeHTML(copy)}</p>` : ''}</header>`; }
+  function productKind(product) { return product.ownerDesign ? 'Your design' : 'Sample concept · not a ZAVÉRA product'; }
+  async function productCard(product, { studio = true } = {}) {
+    const src = await imageSource(product);
+    const safeName = escapeHTML(product.name);
+    const sample = !product.ownerDesign;
+    return `<article class="product-card ${sample ? 'sample-product' : 'owner-product'}">
+      <a class="product-image-wrap" href="#/product/${encodeURIComponent(product.id)}" aria-label="View ${safeName}">
+        ${src ? `<img class="product-image" src="${escapeHTML(src)}" alt="${safeName}${sample ? ' — sample concept' : ' — your uploaded design'}" loading="lazy">` : '<span class="empty-symbol" aria-hidden="true">Z</span>'}
+        <span class="product-label">${sample ? 'Editorial sample' : 'Your design'}${product.published ? ' · Published' : ''}</span>
+      </a>
+      <div class="product-meta"><div><p>${safeName}</p><p class="product-type">${escapeHTML(product.category || 'Uncategorised')} · ${product.ownerDesign ? 'Your upload' : 'Sample reference'}</p></div><span>${money(product.price)}</span></div>
+      <div class="card-actions">${studio ? `<a class="button-outline" href="#/product/${encodeURIComponent(product.id)}">Preview</a>` : ''}<button class="button-dark" type="button" data-action="add-cart" data-id="${escapeHTML(product.id)}">Add to bag</button><button class="button-outline" type="button" data-action="wishlist" data-id="${escapeHTML(product.id)}" aria-label="Save ${safeName} to wishlist">♡</button>${studio && product.ownerDesign ? `<a class="button-outline" href="#/design/${encodeURIComponent(product.id)}">Edit</a>` : ''}</div>
+    </article>`;
+  }
+  async function productGrid(products, options) {
+    const cards = await Promise.all(products.map(product => productCard(product, options)));
+    return `<div class="product-grid">${cards.join('') || '<p class="empty-state">No pieces here yet. Create a design to begin your collection.</p>'}</div>`;
+  }
+  function navCollectionLinks(active = '') {
+    return `<nav class="collection-tabs" aria-label="Product collections">${Object.entries(categorySlugs).map(([slug, name]) => `<a class="${active === slug ? 'selected' : ''}" href="#/collection/${slug}">${escapeHTML(name)}</a>`).join('')}</nav>`;
+  }
+
+  async function render() {
+    if (!app) return;
+    const [page, arg] = route();
+    app.innerHTML = '<div class="loading-state">Opening the studio…</div>';
+    try {
+      if (page === 'designs' || page === '') return await renderDesigns();
+      if (page === 'design' && (arg === 'new' || arg === '')) return await renderEditor();
+      if (page === 'design' && arg) return await renderEditor(arg);
+      if (page === 'collection') return await renderCollection(arg || 'casual');
+      if (page === 'product') return await renderDetail(arg);
+      if (page === 'cart') return await renderCart();
+      if (page === 'wishlist') return await renderWishlist();
+      if (page === 'admin') return await renderAdmin();
+      if (['about', 'story', 'contact'].includes(page)) return renderInfo(page);
+      app.innerHTML = `<section class="empty-panel"><h2>Page not found</h2><p>Choose a collection or return to your studio.</p><a class="button-dark" href="#/designs">My designs</a></section>`;
+    } catch (error) {
+      console.error('ZAVÉRA page rendering error:', error);
+      app.innerHTML = `<section class="empty-panel"><h2>We couldn’t open this page</h2><p>${escapeHTML(error.message || 'Please try again.')}</p><a href="#/designs">Return to My designs</a></section>`;
+    }
+  }
+  async function renderDesigns() {
+    const designs = (await allProducts()).filter(product => product.ownerDesign);
+    app.innerHTML = `${pageHeader('Your private workspace', 'My designs', 'Your saved clothing designs, ready to refine, preview and publish.')}
+      <div class="toolbar"><span>${designs.length} saved ${designs.length === 1 ? 'design' : 'designs'}</span><a class="button-dark" href="#/design/new">＋ Create a design</a></div>
+      ${designs.length ? await productGrid(designs) : `<section class="empty-panel"><span class="empty-symbol" aria-hidden="true">✳</span><h2>Your studio begins here.</h2><p>Upload your own garment imagery to build a personal collection. Sample references are kept separate from your designs.</p><a class="button-dark" href="#/design/new">Create your first design</a></section>`}`;
+  }
+  function optionsForCategory(current = '') {
+    const values = [...new Set([...CATEGORIES, ...readList('zavera-collections')])];
+    if (current && !values.includes(current)) values.push(current);
+    return values.map(name => `<option value="${escapeHTML(name)}" ${current === name ? 'selected' : ''}>${escapeHTML(name)}</option>`).join('');
+  }
+  async function renderEditor(productId) {
+    const existing = productId ? await getProduct(productId) : null;
+    if (productId && !existing) { app.innerHTML = '<p class="empty-state">Design not found. <a href="#/designs">Return to My designs</a></p>'; return; }
+    if (existing && !existing.ownerDesign) { app.innerHTML = '<p class="empty-state">Sample concepts cannot be edited as personal designs. Create a new design with your own images.</p>'; return; }
+    const p = existing || { name: '', description: '', category: CATEGORIES[0], price: '', collection: '', published: false, images: [] };
+    app.innerHTML = `${pageHeader('Design studio', existing ? 'Refine your design' : 'Create a design', 'Upload your own garment images, set the details and keep the design private until you choose to publish it.')}
+      <form class="editor-form" id="design-form" data-id="${escapeHTML(existing?.id || '')}">
+        <div class="form-column">
+          <label class="field-label">Product name<input name="name" required maxlength="90" value="${escapeHTML(p.name)}" placeholder="e.g. The Sculpted Linen Shirt"></label>
+          <label class="field-label">Description<textarea name="description" rows="4" maxlength="1200" placeholder="Describe the silhouette, materials and details">${escapeHTML(p.description)}</textarea></label>
+          <div class="field-pair"><label class="field-label">Category<select name="category" required>${optionsForCategory(p.category)}</select></label><label class="field-label">Price (PKR)<input name="price" type="number" min="0" step="1" required value="${escapeHTML(p.price ?? '')}" placeholder="0"></label></div>
+          <label class="field-label">Collection<input name="collection" maxlength="80" value="${escapeHTML(p.collection || '')}" placeholder="e.g. Autumn essentials"><span class="field-help">Use a collection name to organise your designs. Categories remain available in the shop navigation.</span></label>
+          <label class="field-label">Design photos<input name="photos" type="file" accept="image/*" capture="environment" ${existing ? '' : 'required'} multiple><span class="field-help">Select photos from Android or desktop. Up to 12 images, 12 MB each. Your uploads stay on this device.</span></label>
+          <div class="upload-preview" id="upload-preview" aria-live="polite"></div>
+          <label class="check-field"><input name="published" type="checkbox" ${p.published ? 'checked' : ''}> Publish this design in its matching collection</label>
+          <p class="field-help">Unpublished designs remain private in My designs. Your own uploaded images are required before saving.</p>
+          <div class="editor-actions"><button class="button-dark" type="submit">${existing ? 'Save changes' : 'Save design'}</button><a class="button-outline" href="#/designs">Cancel</a>${existing ? '<button class="danger-button" type="button" data-action="delete" data-id="' + escapeHTML(existing.id) + '">Delete design</button>' : ''}</div>
+          <p class="field-help" id="form-message" role="status"></p>
+        </div>
+        <aside class="editor-aside"><p class="eyebrow">Live preview</p><div id="design-live-preview"><span class="empty-symbol">✳</span><h2>${escapeHTML(p.name || 'Your design')}</h2><p>${escapeHTML(p.description || 'Add details and photos to preview your piece.')}</p><span>${escapeHTML(p.category)} · ${p.price ? money(p.price) : 'Price pending'}</span><p>${p.published ? 'Published to collection' : 'Private draft'}</p></div></aside>
+      </form>`;
+    bindEditorPreview(existing);
+  }
+  function bindEditorPreview(existing) {
+    const form = document.querySelector('#design-form');
+    const preview = document.querySelector('#design-live-preview');
+    const previewImages = document.querySelector('#upload-preview');
+    const refresh = () => {
+      const data = new FormData(form);
+      const name = data.get('name') || 'Your design';
+      const category = data.get('category') || CATEGORIES[0];
+      const amount = data.get('price');
+      preview.innerHTML = `${previewURLs.length ? `<img src="${previewURLs[0]}" alt="Preview of your uploaded design" style="width:100%;aspect-ratio:4/5;object-fit:cover;margin-bottom:16px">` : ''}<span class="empty-symbol">${previewURLs.length ? '' : '✳'}</span><h2>${escapeHTML(name)}</h2><p>${escapeHTML(data.get('description') || 'Add details and photos to preview your piece.')}</p><span>${escapeHTML(category)} · ${amount ? money(amount) : 'Price pending'}</span><p>${data.get('published') ? 'Ready to publish' : 'Private draft'}</p>`;
+    };
+    form.addEventListener('input', refresh);
+    form.addEventListener('change', async event => {
+      if (event.target.name === 'photos') {
+        previewURLs.forEach(URL.revokeObjectURL); previewURLs = [];
+        const files = Array.from(event.target.files || []);
+        if (files.length > 12) { toast('Choose up to 12 images at a time.'); event.target.value = ''; }
+        else if (files.some(file => !file.type.startsWith('image/') || file.size > 12 * 1024 * 1024)) { toast('Choose image files up to 12 MB each.'); event.target.value = ''; }
+        else previewURLs = files.map(file => URL.createObjectURL(file));
+        previewImages.innerHTML = previewURLs.map((url, i) => `<figure><img src="${url}" alt="Design photo preview ${i + 1}"></figure>`).join('');
+      }
+      refresh();
+    });
+    refresh();
+  }
+  async function renderCollection(slug) {
+    const category = categorySlugs[slug] || [...CATEGORIES, ...readList('zavera-collections')].find(item => item.toLowerCase().replace(/\s+/g, '-') === slug);
+    if (!category) { app.innerHTML = `<section class="empty-panel"><h2>Collection not found</h2>${navCollectionLinks()}<a href="#/designs">My designs</a></section>`; return; }
+    const products = (await allProducts()).filter(product => product.published && product.category === category);
+    app.innerHTML = `${pageHeader('ZAVÉRA collections', category, 'Discover published pieces in this collection. Sample concepts are labelled and kept distinct from your own uploads.')}${navCollectionLinks(slug)}${await productGrid(products)}`;
+  }
+  async function renderDetail(productId) {
+    const p = await getProduct(productId);
+    if (!p) { app.innerHTML = '<section class="empty-panel"><h2>Piece not found</h2><a href="#/collection/casual">Return to collections</a></section>'; return; }
+    const image = await imageSource(p);
+    const isOwner = Boolean(p.ownerDesign);
+    app.innerHTML = `<a class="back-link" href="${isOwner ? '#/designs' : `#/collection/${categorySlug(p.category)}`}">← ${isOwner ? 'Back to My designs' : 'Back to collection'}</a>
+      <section class="detail-layout"><div class="detail-gallery">${image ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(p.name)}" loading="lazy">` : '<div class="empty-panel">No image uploaded</div>'}</div>
+      <div class="detail-copy"><p class="eyebrow">${isOwner ? 'Your design' : 'Editorial sample concept — not a ZAVÉRA product'}</p><h1>${escapeHTML(p.name)}</h1><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escapeHTML(p.description || 'No description added yet.')}</p><p class="fabric-note">Collection: ${escapeHTML(p.collection || p.category || 'Unassigned')}</p>
+      ${isOwner ? `<p class="integration-hint">${p.published ? 'Published in ' + escapeHTML(p.category) + '.' : 'Private draft — only visible in My designs.'}</p><a class="button-outline wide-button" href="#/design/${encodeURIComponent(p.id)}">Edit this design</a>` : '<p class="integration-hint">Sample image for layout reference only. This is not an available ZAVÉRA product.</p>'}
+      <button class="button-dark wide-button" type="button" data-action="add-cart" data-id="${escapeHTML(p.id)}">Add to shopping bag</button><button class="button-outline wide-button" type="button" data-action="wishlist" data-id="${escapeHTML(p.id)}">♡ Save to wishlist</button></div></section>`;
+  }
+  function categorySlug(category = '') { return Object.entries(categorySlugs).find(([, name]) => name === category)?.[0] || 'casual'; }
+  async function renderCart() {
+    const entries = cart();
+    const rows = await Promise.all(entries.map(async entry => ({ entry, product: await getProduct(entry.id) })));
+    const valid = rows.filter(row => row.product);
+    if (valid.length !== entries.length) writeList('zavera-cart', valid.map(row => row.entry));
+    const subtotal = valid.reduce((sum, row) => sum + (Number(row.product.price) || 0) * (Number(row.entry.qty) || 1), 0);
+    const lines = await Promise.all(valid.map(async ({ entry, product }) => {
+      const src = await imageSource(product);
+      return `<article class="cart-line">${src ? `<img src="${escapeHTML(src)}" alt="${escapeHTML(product.name)}">` : ''}<div class="cart-line-info"><strong>${escapeHTML(product.name)}</strong><span>${product.ownerDesign ? 'Your design' : 'Sample concept'}</span><label>Qty <input type="number" min="1" max="99" value="${Math.max(1, Number(entry.qty) || 1)}" data-cart-qty="${escapeHTML(product.id)}"></label><button class="text-action" type="button" data-action="remove-cart" data-id="${escapeHTML(product.id)}">Remove</button></div><strong>${money((Number(product.price) || 0) * (Number(entry.qty) || 1))}</strong></article>`;
+    }));
+    app.innerHTML = `${pageHeader('Your selection', 'Shopping bag', 'Review saved pieces and quantities.')}${valid.length ? `<div class="cart-layout"><div>${lines.join('')}</div><aside class="cart-summary"><h2>Summary</h2><div><span>Subtotal</span><strong>${money(subtotal)}</strong></div><p>Shipping and final details are confirmed directly with the studio.</p><a class="button-dark wide-button" href="${whatsappURL(valid, subtotal)}" target="_blank" rel="noreferrer">Enquire via WhatsApp</a></aside></div>` : '<section class="empty-panel"><h2>Your bag is taking a pause.</h2><p>Explore a collection or continue creating in your studio.</p><a class="button-dark" href="#/collection/casual">Explore collections</a></section>'}`;
+    updateCounts();
+  }
+  function whatsappURL(rows, total) {
+    let settings = {}; try { settings = JSON.parse(localStorage.getItem('zavera-settings') || '{}'); } catch { /* use no configured number */ }
+    const phone = String(settings.whatsapp || '').replace(/\D/g, '');
+    const items = rows.map(({ entry, product }) => `${product.name} × ${entry.qty} — ${money((Number(product.price) || 0) * entry.qty)}`).join('\n');
+    const text = encodeURIComponent(`Hello ZAVÉRA, I would like to enquire about:\n${items}\nSubtotal: ${money(total)}`);
+    return phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+  }
+  async function renderWishlist() {
+    const products = (await Promise.all(wishlist().map(getProduct))).filter(Boolean);
+    app.innerHTML = `${pageHeader('Saved for later', 'Your wishlist', 'Pieces and designs you have saved on this device.')}${await productGrid(products)}`;
+  }
+  async function renderAdmin() {
+    const products = await allProducts();
+    const designs = products.filter(product => product.ownerDesign);
+    const published = designs.filter(product => product.published);
+    const collections = [...new Set([...CATEGORIES, ...readList('zavera-collections')])];
+    app.innerHTML = `${pageHeader('Studio management', 'Admin', 'Manage your own designs and organise the collections that appear in your studio.')}
+      <div class="admin-grid"><article class="admin-tile"><strong>${designs.length}</strong><span>Your saved designs</span></article><article class="admin-tile"><strong>${published.length}</strong><span>Published designs</span></article><article class="admin-tile"><strong>${collections.length}</strong><span>Collections</span></article></div>
+      <div class="toolbar"><h2>Your product catalogue</h2><a class="button-dark" href="#/design/new">＋ Add product</a></div>
+      ${designs.length ? await productGrid(designs) : '<p class="empty-state">No personal products yet. Sample concepts are not included in your product catalogue.</p>'}
+      <section class="settings-panel"><h2>Collection management</h2><p>Organise designs with a collection name in the editor. Category collections are navigable in the sidebar; your added collections are available for assignment.</p><form id="collection-form" class="field-pair"><label class="field-label">New collection<input name="collection" required maxlength="60" placeholder="Collection name"></label><button class="button-outline" type="submit">Add collection</button></form><div class="collection-tabs">${collections.map(name => `<span class="button-outline">${escapeHTML(name)}</span>`).join('')}</div></section>
+      <section class="settings-panel"><h2>Data and privacy</h2><p>Designs and image uploads are stored in this browser on this device. Use the export/import controls to keep a backup or move designs to another browser.</p><div class="editor-actions"><button class="button-outline" type="button" data-action="export">Export studio backup</button><label class="button-outline import-label">Import backup<input id="backup-file" type="file" accept="application/json"></label></div></section>`;
+  }
+  function renderInfo(page) {
+    const pages = {
+      about: ['The house', 'About ZAVÉRA', 'A quieter expression of luxury.', 'ZAVÉRA is an independent fashion house devoted to enduring form, thoughtful materials and pieces that feel personal. Our approach is considered, our silhouettes modern, and our point of view rooted in lasting design.'],
+      story: ['Our point of view', 'Brand story', 'Wear what remains.', 'We believe the most meaningful wardrobe is built slowly. ZAVÉRA began with a simple idea: clothing should feel as considered as the life it accompanies. We create with restraint, care and an eye for the details that reveal themselves over time.'],
+      contact: ['We would love to hear from you', 'Contact the studio', 'A note, a question, a considered idea.', 'Send the studio a message and we will be in touch. For product enquiries, include the design name and any details that will help us assist you.']
+    };
+    const [eyebrow, title, lead, body] = pages[page];
+    app.innerHTML = `${pageHeader(eyebrow, title, lead)}<section class="editorial-copy"><p>${escapeHTML(body)}</p>${page === 'contact' ? '<form id="contact-form"><label class="field-label">Your name<input name="name" required maxlength="100"></label><label class="field-label">Email address<input name="email" type="email" required></label><label class="field-label">Message<textarea name="message" rows="5" required maxlength="2000"></textarea></label><button class="button-dark" type="submit">Prepare message</button><p class="field-help">Your email app will open with the message ready to send.</p></form>' : `<p>Discover the current <a class="text-link" href="#/collection/casual">collections</a> or visit <a class="text-link" href="#/designs">My designs</a> in the studio.</p>`}</section>`;
+  }
+
+  async function compressImage(file) {
+    if (!file.type.startsWith('image/')) throw new Error(`${file.name} is not an image.`);
+    if (file.size > 12 * 1024 * 1024) throw new Error(`${file.name} exceeds 12 MB.`);
+    if (file.type === 'image/gif' || !/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size < 900 * 1024) return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas'); canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close?.();
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .84));
+      return blob || file;
+    } catch { return file; }
+  }
+  async function submitDesign(form) {
+    const data = new FormData(form);
+    const previous = form.dataset.id ? await getProduct(form.dataset.id) : null;
+    const files = Array.from(form.querySelector('[name="photos"]').files || []);
+    if (!previous && !files.length) throw new Error('Add at least one original design image before saving.');
+    if (files.length > 12) throw new Error('Upload no more than 12 images at a time.');
+    if (files.some(file => !file.type.startsWith('image/') || file.size > 12 * 1024 * 1024)) throw new Error('Use image files no larger than 12 MB each.');
+    const uploaded = [];
+    for (const file of files) uploaded.push(await saveImage(await compressImage(file), file.name));
+    const product = {
+      ...(previous || {}), id: previous?.id || uid(), ownerDesign: true,
+      name: String(data.get('name') || '').trim(), description: String(data.get('description') || '').trim(),
+      category: String(data.get('category') || CATEGORIES[0]), price: Math.max(0, Number(data.get('price')) || 0),
+      collection: String(data.get('collection') || '').trim(), images: uploaded.length ? [...(previous?.images || []), ...uploaded] : (previous?.images || []),
+      published: data.has('published'), updatedAt: new Date().toISOString()
+    };
+    await saveProduct(product);
+    previewURLs.forEach(URL.revokeObjectURL); previewURLs = [];
+    toast('Your design has been saved.');
+    location.hash = '#/designs';
+  }
+  async function removeProduct(id) {
+    const product = await getProduct(id);
+    if (!product) return;
+    if (!product.ownerDesign) { toast('Sample concepts cannot be deleted from your studio.'); return; }
+    if (!confirm(`Delete “${product.name}”? This cannot be undone.`)) return;
+    for (const imageId of product.images || []) await deleteImage(imageId);
+    await deleteProduct(id);
+    writeList('zavera-wishlist', wishlist().filter(item => item !== id));
+    writeList('zavera-cart', cart().filter(item => item.id !== id));
+    toast('Design deleted.');
+    location.hash = '#/designs';
+  }
+  async function exportBackup() {
+    const products = (await allProducts()).filter(product => product.ownerDesign);
+    const images = [];
+    for (const product of products) for (const imageId of product.images || []) {
+      const row = await getImage(imageId);
+      if (row?.blob) images.push({ id: imageId, name: row.name || '', data: await blobAsDataURL(row.blob) });
+    }
+    download('zavera-studio-backup.json', JSON.stringify({ format: 'zavera-backup-v1', products, images }, null, 2), 'application/json');
+  }
+  const blobAsDataURL = blob => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob); });
+  function download(name, text, type) { const a = document.createElement('a'); const url = URL.createObjectURL(new Blob([text], { type })); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  async function importBackup(file) {
+    try {
+      const payload = JSON.parse(await file.text());
+      if (payload.format !== 'zavera-backup-v1' || !Array.isArray(payload.products)) throw new Error('This is not a ZAVÉRA studio backup.');
+      const imageMap = new Map();
+      for (const item of payload.images || []) {
+        const response = await fetch(item.data); const blob = await response.blob();
+        imageMap.set(item.id, await saveImage(blob, item.name));
+      }
+      for (const product of payload.products) await saveProduct({ ...product, images: (product.images || []).map(id => imageMap.get(id)).filter(Boolean) });
+      toast('Studio backup imported.'); await renderAdmin();
+    } catch (error) { toast(error.message || 'Could not import the backup.'); }
+  }
+
+  document.addEventListener('submit', async event => {
+    if (event.target.id === 'design-form') {
+      event.preventDefault(); const message = document.querySelector('#form-message');
+      try { await submitDesign(event.target); } catch (error) { if (message) message.textContent = error.message; toast(error.message); }
+    }
+    if (event.target.id === 'collection-form') {
+      event.preventDefault(); const data = new FormData(event.target); const name = String(data.get('collection') || '').trim();
+      if (name) { const values = [...new Set([...readList('zavera-collections'), name])]; writeList('zavera-collections', values); toast('Collection added.'); await renderAdmin(); }
+    }
+    if (event.target.id === 'contact-form') {
+      event.preventDefault(); const data = new FormData(event.target);
+      const subject = encodeURIComponent(`ZAVÉRA enquiry from ${data.get('name')}`);
+      const body = encodeURIComponent(`${data.get('message')}\n\n${data.get('name')} · ${data.get('email')}`);
+      location.href = `mailto:hello@zavera.com?subject=${subject}&body=${body}`;
+    }
   });
-  document.addEventListener('submit',async event=>{if(event.target.id==='design-form'){event.preventDefault();const form=event.target;const data=new FormData(form);const old=form.dataset.id?await getProduct(form.dataset.id):null;const imageIds=Array.from(form.querySelectorAll('[data-image-id]')).map(node=>node.dataset.imageId);if(!imageIds.length&&old?.images?.length)imageIds.push(...old.images);const sizes=String(data.get('sizes')||'').split(',').map(s=>s.trim()).filter(Boolean);const colors=String(data.get('colors')||'').split(',').map(s=>s.trim()).filter(Boolean);await saveProduct({...(old||{}),id:old?.id||id(),ownerDesign:true,name:String(data.get('name')).trim(),description:String(data.get('description')||'').trim(),category:data.get('category'),fabric:String(data.get('fabric')||'').trim(),sizes,colors,price:Number(data.get('price')),published:data.get('published')==='on',images:imageIds,updatedAt:new Date().toISOString()});toast('Design saved on this device.');location.hash='#/designs';}
-    if(event.target.id==='contact-form'){event.preventDefault();const data=new FormData(event.target);const subject=encodeURIComponent(`ZAVÉRA enquiry from ${data.get('name')}`);const body=encodeURIComponent(`${data.get('message')}\n\n${data.get('name')} · ${data.get('email')}`);location.href=`mailto:hello@zavera.studio?subject=${subject}&body=${body}`;}}
-  );
-  document.addEventListener('click',async event=>{const action=event.target.closest('[data-action]');if(!action)return;const type=action.dataset.action;const productId=action.dataset.id;if(type==='add')await addCart(productId);if(type==='wish'){toggleWish(productId);if(route()[0]==='wishlist')renderWishlist();else action.classList.toggle('is-saved');}if(type==='remove-cart'){writeList('zavera-cart',cart().filter(item=>item.id!==productId));renderCart();updateCounts();}if(type==='remove-image'){action.closest('figure').remove();}if(type==='delete-design'){if(confirm('Delete this design? This cannot be undone.')){await deleteProduct(productId);location.hash='#/designs';toast('Design deleted.');}}if(type==='save-settings'){writeList('zavera-settings',[]);localStorage.setItem('zavera-settings',JSON.stringify({whatsapp:document.querySelector('#whatsapp-number').value.trim(),shopify:document.querySelector('#shopify-url').value.trim(),woocommerce:document.querySelector('#woo-url').value.trim()}));toast('Integration notes saved on this device.');}if(type==='export')exportBackup();if(action.dataset.size){document.querySelectorAll('[data-size]').forEach(button=>button.classList.toggle('selected',button===action));}});
-  async function exportBackup(){const products=await allProducts();const imageRows=await request(db.transaction('images','readonly').objectStore('images').getAll());const images=await Promise.all(imageRows.map(async image=>({id:image.id,data:await blobToData(image.blob)})));const payload={format:'zavera-backup-v1',createdAt:new Date().toISOString(),products,images,settings:JSON.parse(localStorage.getItem('zavera-settings')||'{}')};download(`zavera-backup-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(payload),'application/json');}
-  const blobToData=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
-  function download(name,text,type){const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([text],{type}));link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
-  async function importBackup(file){try{const payload=JSON.parse(await file.text());if(payload.format!=='zavera-backup-v1'||!Array.isArray(payload.products))throw Error('This file is not a ZAVÉRA backup.');for(const image of payload.images||[]){const response=await fetch(image.data);await request(db.transaction('images','readwrite').objectStore('images').put({id:image.id,blob:await response.blob()}));}for(const product of payload.products)await saveProduct(product);if(payload.settings)localStorage.setItem('zavera-settings',JSON.stringify(payload.settings));toast('Backup imported.');renderAdmin();}catch(error){toast(error.message||'Could not import that backup.');}}
-  function initHome(){const oldGrid=document.querySelector('#product-grid');if(!oldGrid)return;const filterButtons=document.querySelectorAll('.filter-button');async function paint(filter='all'){const products=(await allProducts()).filter(p=>p.published&&(filter==='all'||(filter==='clothing'?p.category!=='Custom shirts':filter==='accessories'?p.category==='Custom shirts':true)));oldGrid.innerHTML=(await Promise.all(products.slice(0,6).map(card))).join('');}paint();document.querySelector('.filter-row')?.addEventListener('click',event=>{const button=event.target.closest('[data-filter]');if(!button)return;filterButtons.forEach(item=>{item.classList.toggle('active',item===button);item.setAttribute('aria-pressed',String(item===button));});paint(button.dataset.filter);});oldGrid.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;if(button.dataset.action==='add')addCart(button.dataset.id);if(button.dataset.action==='wish'){toggleWish(button.dataset.id);button.classList.toggle('is-saved');}});document.querySelector('.bag-button')?.addEventListener('click',()=>location.href='app.html#/cart');}
-  async function start(){if(!('indexedDB'in window)){if(app)app.innerHTML='<p class="empty-state">This browser does not support local design storage. Try an up-to-date Chrome browser on Android.</p>';return;}try{await openDB();await seed();updateCounts();if(onStudio){render();window.addEventListener('hashchange',()=>{render();updateCounts();});}else initHome();}catch(error){console.error(error);if(app)app.innerHTML='<p class="empty-state">Could not open the local studio database. Check browser storage permissions and reload.</p>';}}
+  document.addEventListener('change', async event => {
+    if (event.target.matches('[data-cart-qty]')) {
+      const items = cart(); const row = items.find(item => item.id === event.target.dataset.cartQty);
+      if (row) { row.qty = Math.max(1, Math.min(99, Number(event.target.value) || 1)); writeList('zavera-cart', items); await renderCart(); }
+    }
+    if (event.target.id === 'backup-file' && event.target.files?.[0]) await importBackup(event.target.files[0]);
+  });
+  document.addEventListener('click', async event => {
+    const action = event.target.closest('[data-action]');
+    if (!action) return;
+    const id = action.dataset.id;
+    if (action.dataset.action === 'add-cart') await addCart(id);
+    if (action.dataset.action === 'wishlist') toggleWishlist(id);
+    if (action.dataset.action === 'delete') await removeProduct(id);
+    if (action.dataset.action === 'remove-cart') { writeList('zavera-cart', cart().filter(item => item.id !== id)); updateCounts(); await renderCart(); }
+    if (action.dataset.action === 'export') await exportBackup();
+  });
+  window.addEventListener('hashchange', () => { if (app) render(); });
+
+  async function initHome() {
+    const grid = document.querySelector('#product-grid');
+    if (!grid) return;
+    const paint = async filter => {
+      const all = (await allProducts()).filter(product => product.published);
+      const shown = all.filter(product => filter === 'all' || (filter === 'clothing' ? product.category !== 'Accessories' : filter === 'accessories' ? product.category === 'Accessories' : false));
+      grid.innerHTML = shown.length ? (await Promise.all(shown.map(product => productCard(product, { studio: false })))).join('') : '<p class="empty-state">No published designs yet. Visit the studio to add your original work.</p>';
+      grid.classList.add('product-grid');
+    };
+    document.querySelector('.filter-row')?.addEventListener('click', event => {
+      const button = event.target.closest('[data-filter]'); if (!button) return;
+      document.querySelectorAll('.filter-button').forEach(item => { const active = item === button; item.classList.toggle('active', active); item.setAttribute('aria-pressed', String(active)); });
+      paint(button.dataset.filter);
+    });
+    await paint('all');
+  }
+  async function start() {
+    updateCounts();
+    if (!('indexedDB' in window)) {
+      if (app) app.innerHTML = '<p class="empty-state">This browser does not support local design storage. Try an up-to-date Chrome browser.</p>';
+      return;
+    }
+    try { db = await openDB(); if (app) await render(); await initHome(); }
+    catch (error) { console.error('ZAVÉRA studio storage error:', error); if (app) app.innerHTML = '<p class="empty-state">The studio could not open browser storage. Check available device storage and try again.</p>'; }
+  }
   start();
 })();

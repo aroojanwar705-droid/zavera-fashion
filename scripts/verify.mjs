@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const required = ['index.html', 'app.html', 'styles.css', 'app.js'];
+const required = ['index.html', 'app.html', 'styles.css', 'app.js', 'currency.js'];
 const fail = message => { console.error(`Build verification failed: ${message}`); process.exitCode = 1; };
 
 for (const file of required) {
@@ -36,6 +36,9 @@ for (const htmlFile of ['index.html', 'app.html']) {
 
 const config = JSON.parse(await readFile(path.join(root, 'vercel.json'), 'utf8'));
 if (config.outputDirectory !== '.') fail('Vercel outputDirectory must point to the static project root');
-if (!appJS.includes("indexedDB.open(DB_NAME")) fail('IndexedDB persistence entry point was not found');
+if (!appJS.includes('indexedDB.open(DB_NAME')) fail('IndexedDB persistence entry point was not found');
+for (const requiredRoute of ["page === 'designs'", "page === 'design'", "page === 'collection'", "page === 'cart'", "page === 'wishlist'", "page === 'admin'", "page === 'about'", "page === 'story'", "page === 'contact'"]) {
+  if (!appJS.includes(requiredRoute)) fail(`route handler is missing: ${requiredRoute}`);
+}
 if (process.exitCode) process.exit();
-console.log('Build verification passed: required files, local assets, JavaScript syntax, and Vercel static output configuration are valid.');
+console.log('Build verification passed: page assets, JavaScript syntax, IndexedDB, navigation routes, and Vercel static output are valid.');
