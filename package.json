@@ -1,0 +1,13 @@
+{
+  "name": "zavera-fashion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ZAVÉRA editorial storefront and local design studio",
+  "scripts": {
+    "build": "node scripts/verify.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

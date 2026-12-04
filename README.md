@@ -1,47 +1,56 @@
 # ZAVÉRA Atelier
 
-A responsive editorial storefront and private design studio, built with semantic HTML, CSS, vanilla JavaScript, and browser-native IndexedDB. No framework, paid API, build tool, or install step is required.
+A responsive editorial storefront and local design studio built with semantic HTML, CSS, and vanilla JavaScript. The project has no runtime dependencies or paid APIs; product and uploaded-image data are stored in the visitor's browser using IndexedDB.
 
-## Run locally
+## Requirements and local development
 
-Use a local web server (IndexedDB and file uploads are not consistently available from `file://` URLs):
+- Node.js 18+ (only for the included checks/build validation).
+- Python 3 or another static HTTP server to run the site locally; there are no npm dependencies to install.
 
 ```sh
+npm test
+npm run build
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000>. The storefront is `index.html`; the studio/dashboard is `app.html#/designs`. On Android, open the deployed HTTPS site in Chrome and use **Create a design → Design photos** to select one or several images from the device or camera picker.
+Open <http://localhost:8000> for the storefront or <http://localhost:8000/app.html#/designs> for the studio. On Android Chrome, use **Create a design → Design photos** to choose multiple images or open the device image/camera picker. Use an HTTP/HTTPS origin rather than `file://` so IndexedDB works.
 
-## Included features
+## Features
 
-- Editorial ZAVÉRA homepage with product collection, responsive mobile navigation, studio story and newsletter demo.
-- **My Designs** dashboard with create, edit, save, publish/unpublish and delete actions; product name, description, category, fabric, sizes, colors, price, and multiple images.
-- Image uploads accept JPG, PNG, WebP, or GIF; each is capped at 12 MB and up to 12 are accepted per selection. Raster photos are resized/compressed before being saved.
-- Four collections: Casual shirts, Formal shirts, Oversized shirts, and Custom shirts; individual product detail views.
-- Persistent shopping bag with quantity changes/removal, wishlist, and WhatsApp order enquiry preparation.
-- About, Brand Story, and Contact pages; a local Admin area with integration notes and JSON backup export/import.
-- Responsive layouts, accessible labels/status feedback, and reduced-motion support.
+- Responsive editorial storefront with collection filters, mobile navigation, studio story and newsletter demo.
+- My Designs dashboard: create, edit, save, publish/unpublish and delete designs with name, description, category, fabric, sizes, colors, price and multiple photos.
+- JPG, PNG, WebP and GIF uploads; image files are limited to 12 MB each and 12 per selection; common raster images are resized/compressed before storage.
+- Casual, Formal, Oversized and Custom shirt collections and individual product-detail routes.
+- Persistent local shopping bag (quantity changes/removal), wishlist, WhatsApp enquiry link, About, Contact, Brand Story and Admin pages.
+- Admin integration notes for Shopify/WooCommerce/WhatsApp plus JSON backup export/import.
 
-## Storage and privacy
+## Storage, limitations and privacy
 
-Product records and uploaded image blobs live in **IndexedDB in the current browser profile on the current device**. Bag, wishlist, and non-secret integration notes use localStorage. Data persists across reloads, but it does not automatically sync between devices or browsers. Use **Admin → Export backup** to download a portable JSON backup and **Import backup** on another browser. Clearing browser/site data can remove the local database. There is no account system or remote/cloud storage in this free initial version.
+Products and image blobs are stored in IndexedDB for the current browser profile and device. Cart, wishlist and non-secret integration notes use localStorage. They persist across reloads but do not sync across devices; use Admin → Export backup / Import backup to move a copy. Clearing browser data may erase the local catalog. The Admin screen is a local workspace with no authentication or server-side access control, not a secure production admin service.
 
-The Admin route is a local workspace, **not an authenticated multi-user admin service**. Do not publish sensitive designs on a shared device or enter API keys, payment credentials, or customer data. A production multi-device catalog requires a backend with authentication, authorization, remote image storage, and database backups.
+The site does not provide payment processing, live inventory synchronization, remote image hosting, or account-based cloud persistence. WhatsApp creates a prefilled message only; Shopify and WooCommerce fields are configuration notes, not active integrations. Do not enter secrets in the browser. Production commerce requires a secure server-side integration and credentials held server-side. The newsletter is a frontend demo; the contact form opens the user's email application.
 
-## Commerce integrations
+## Deployment to Vercel
 
-The Admin integration settings save non-secret Shopify/WooCommerce store URLs and a WhatsApp Business phone number as local setup notes. The cart can prepare an order message through a `wa.me` link. These are integration points, not live checkout: no inventory is synchronized, payment is collected, or order is placed. For production, connect Shopify Storefront/Checkout or WooCommerce REST endpoints through a secure server-side adapter; keep private credentials on the server. No paid services are needed to run the local initial version.
+This is a static site; there is no framework compile step and no production npm dependency install. `vercel.json` configures the repository root as the output directory and runs `npm run build` as a static-file and JavaScript syntax validation step.
 
-## Deploy
+1. Import this repository into Vercel.
+2. Keep the framework preset as **Other** (static).
+3. Set Build Command to `npm run build` and Output Directory to `.` (or use the checked-in `vercel.json`).
+4. Deploy; the storefront is `/` and the design studio is `/app.html#/designs`.
+5. Use the deployed HTTPS origin for browser storage and Android uploads.
 
-This is a static site: publish the repository root with GitHub Pages or any static host. In GitHub, open **Settings → Pages**, choose the `main` branch and `/ (root)`, then save. Use HTTPS in production; browser storage requires a supported secure context in some deployment environments. No build command is required. Keep `index.html`, `app.html`, `styles.css`, and `app.js` together at the site root.
+GitHub Pages or another static host can serve the same root files. Keep `index.html`, `app.html`, `styles.css`, and `app.js` in the repository root.
 
-## Smoke-test checklist
+## Verification scope
 
-1. Open both `index.html` and `app.html#/designs`; confirm the seeded catalog loads.
-2. Create a design, choose multiple phone images, save, refresh, edit, publish, and delete it.
-3. Open its product card; check details, size selection, add-to-bag and wishlist actions.
-4. Change cart quantity, remove a line, and prepare a WhatsApp message (phone number optional).
-5. Export a backup, import it, then check Admin integration notes and each informational page.
+`npm test` and `npm run build` check JavaScript syntax, expected entry points/features, local HTML asset references, route-link presence, responsive CSS breakpoints, and Vercel output configuration. These are repository-level automated checks, not a real browser/device integration suite. IndexedDB file-picker flows, visual breakpoints, storage quotas, camera access, and WhatsApp/commerce handoffs still need interactive testing in a browser. Use the included smoke-test checklist below after deployment.
 
-The newsletter/contact experiences are frontend handoffs only; newsletter signup is not sent to a mailing-list provider, and contact opens the visitor's email application.
+### Manual browser smoke test
+
+1. Open both storefront and studio; confirm seeded collection cards load.
+2. Create a design, choose multiple images, save, reload, edit, publish, and delete it.
+3. Open its detail route; test size selection, add-to-bag and wishlist.
+4. Change cart quantity, remove a line, and prepare the WhatsApp enquiry.
+5. Export/import a backup and visit About, Brand Story, Contact and Admin.
+6. Repeat at a narrow Android viewport and verify image selection on a real device.
